@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#166534">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="GarageBook">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Garage Book</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icons/192.png">
+    <link rel="stylesheet" href="./style.css">
+    <script src="./libs/jspdf.umd.min.js"></script>
+    <script src="./libs/jspdf.plugin.autotable.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Garage Book</h1>
+      <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/>
+          <path d="m19.4 15 .05.05a1.8 1.8 0 1 1-2.55 2.55l-.05-.05a1.8 1.8 0 0 0-3.06 1.27v.15a1.8 1.8 0 1 1-3.6 0v-.08a1.8 1.8 0 0 0-3.06-1.27l-.05.05a1.8 1.8 0 1 1-2.55-2.55l.05-.05a1.8 1.8 0 0 0-1.27-3.06h-.15a1.8 1.8 0 1 1 0-3.6h.08a1.8 1.8 0 0 0 1.27-3.06l-.05-.05A1.8 1.8 0 1 1 7 2.68l.05.05a1.8 1.8 0 0 0 3.06-1.27v-.15a1.8 1.8 0 1 1 3.6 0v.08a1.8 1.8 0 0 0 3.06 1.27l.05-.05a1.8 1.8 0 1 1 2.55 2.55l-.05.05a1.8 1.8 0 0 0 1.27 3.06h.15a1.8 1.8 0 1 1 0 3.6h-.08A1.8 1.8 0 0 0 19.4 15Z" transform="translate(1 1) scale(.92)"/>
+        </svg>
+      </button>
+    </header>
+
+    <main>
+      <button id="update-banner" class="update-banner" type="button" hidden>
+        New version available. Tap to update.
+      </button>
+      <section id="add-section" class="page-section add-section" aria-label="Add entry">
+        <button id="backup-reminder-add" class="backup-reminder" type="button" hidden></button>
+        <p id="install-hint" class="install-hint" hidden>
+          Tip: Add GarageBook to your home screen from Settings for quicker access.
+        </p>
+        <form id="entry-form" novalidate>
+          <fieldset class="type-picker">
+            <legend>Entry type</legend>
+            <button type="button" class="type-button is-selected" data-type="service" aria-pressed="true">
+              <span class="type-icon" aria-hidden="true">🔧</span>
+              <span>Service</span>
+            </button>
+            <button type="button" class="type-button" data-type="sale" aria-pressed="false">
+              <span class="type-icon" aria-hidden="true">🔩</span>
+              <span>Parts Sale</span>
+            </button>
+            <button type="button" class="type-button" data-type="purchase" aria-pressed="false">
+              <span class="type-icon" aria-hidden="true">📦</span>
+              <span>Purchase</span>
+            </button>
+          </fieldset>
+
+          <div class="form-fields">
+            <div class="field date-field">
+              <label for="entry-date">Date</label>
+              <input id="entry-date" name="date" type="date" required>
+              <div class="date-shortcuts" aria-label="Quick date selection">
+                <button type="button" class="shortcut-button" data-day="today">Today</button>
+                <button type="button" class="shortcut-button" data-day="yesterday">Yesterday</button>
+              </div>
+            </div>
+
+            <div class="field amount-field">
+              <label for="entry-amount">Amount</label>
+              <div class="amount-input-wrap">
+                <span aria-hidden="true">₹</span>
+                <input id="entry-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" autocomplete="off" required aria-describedby="amount-error">
+              </div>
+              <p id="amount-error" class="field-error" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label id="name-label" for="entry-name">Customer name <span class="optional">(optional)</span></label>
+              <input id="entry-name" name="customerOrSupplier" type="text" autocomplete="name">
+            </div>
+
+            <div id="vehicle-field" class="field">
+              <label for="entry-vehicle">Vehicle number <span class="optional">(optional)</span></label>
+              <input id="entry-vehicle" name="vehicleNumber" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="field">
+              <label for="entry-description">Description <span class="optional">(optional)</span></label>
+              <input id="entry-description" name="description" type="text" autocomplete="off">
+            </div>
+
+            <fieldset class="payment-picker">
+              <legend>Payment mode</legend>
+              <div class="payment-options">
+                <button type="button" class="payment-button is-selected" data-payment="cash" aria-pressed="true">Cash</button>
+                <button type="button" class="payment-button" data-payment="upi" aria-pressed="false">UPI</button>
+                <button type="button" class="payment-button" data-payment="card" aria-pressed="false">Card</button>
+              </div>
+            </fieldset>
+          </div>
+        </form>
+      </section>
+
+      <section id="today-section" class="page-section today-section" aria-label="Today" hidden>
+        <div class="today-date-bar">
+          <button id="previous-day" class="date-arrow" type="button" aria-label="Previous day">‹</button>
+          <button id="selected-date-label" class="selected-date-label" type="button" aria-label="Choose date"></button>
+          <input id="today-date-picker" class="visually-hidden-date" type="date" tabindex="-1" aria-hidden="true">
+          <button id="next-day" class="date-arrow" type="button" aria-label="Next day">›</button>
+        </div>
+
+        <div class="summary-cards">
+          <article class="summary-card service-card">
+            <span>Service</span>
+            <strong id="service-total">₹0</strong>
+          </article>
+          <article class="summary-card parts-card">
+            <span>Parts Sale</span>
+            <strong id="parts-total">₹0</strong>
+          </article>
+          <article class="summary-card income-card">
+            <span>Total Income</span>
+            <strong id="income-total">₹0</strong>
+          </article>
+          <article class="summary-card purchase-card">
+            <span>Purchases</span>
+            <strong id="purchase-total">₹0</strong>
+          </article>
+          <article class="summary-card count-card">
+            <span>Service entries</span>
+            <strong id="service-count">0</strong>
+          </article>
+        </div>
+
+        <div class="entries-heading">
+          <h2>Entries</h2>
+          <span id="entry-count"></span>
+        </div>
+        <p id="today-load-error" class="today-load-error" role="alert" hidden></p>
+        <p id="no-entries" class="no-entries" hidden>No entries for this day</p>
+        <ul id="today-entry-list" class="today-entry-list"></ul>
+      </section>
+      <section id="dashboard-section" class="page-section dashboard-section" aria-label="Dashboard" hidden>
+        <button id="backup-reminder-dashboard" class="backup-reminder" type="button" hidden></button>
+        <div class="month-selector">
+          <button id="previous-month" class="date-arrow" type="button" aria-label="Previous month">‹</button>
+          <h2 id="selected-month-label"></h2>
+          <button id="next-month" class="date-arrow" type="button" aria-label="Next month">›</button>
+        </div>
+
+        <p id="dashboard-load-error" class="today-load-error" role="alert" hidden></p>
+
+        <div class="dashboard-cards">
+          <article class="dashboard-card service-card">
+            <span>Service (labour)</span>
+            <strong id="dashboard-service">₹0</strong>
+            <small id="service-comparison" class="month-comparison"></small>
+          </article>
+          <article class="dashboard-card parts-card">
+            <span>Spare parts sales</span>
+            <strong id="dashboard-sales">₹0</strong>
+            <small id="sales-comparison" class="month-comparison"></small>
+          </article>
+          <article class="dashboard-card income-card">
+            <span>Total income</span>
+            <strong id="dashboard-income">₹0</strong>
+            <small id="income-comparison" class="month-comparison"></small>
+          </article>
+          <article class="dashboard-card purchase-card">
+            <span>Spare parts purchases</span>
+            <strong id="dashboard-purchases">₹0</strong>
+            <small id="purchases-comparison" class="month-comparison"></small>
+          </article>
+          <article id="cash-flow-card" class="dashboard-card cash-flow-card">
+            <span>Cash In − Cash Out</span>
+            <strong id="dashboard-cash-flow">₹0</strong>
+            <small>Not exact profit. Unsold stock is not counted.</small>
+          </article>
+          <article class="dashboard-card">
+            <span>Service jobs</span>
+            <strong id="dashboard-service-count">0</strong>
+          </article>
+          <article class="dashboard-card">
+            <span>Average daily income</span>
+            <strong id="dashboard-daily-average">₹0</strong>
+          </article>
+        </div>
+
+        <section class="chart-panel" aria-labelledby="daily-chart-title">
+          <h2 id="daily-chart-title">Daily income</h2>
+          <div class="chart-legend">
+            <span><i class="legend-swatch service-swatch"></i>Service</span>
+            <span><i class="legend-swatch parts-swatch"></i>Parts sales</span>
+          </div>
+          <canvas id="daily-income-chart" role="img" aria-label="Stacked daily service and parts sales chart"></canvas>
+          <p id="chart-day-details" class="chart-day-details" aria-live="polite">Tap a bar to see that day’s totals.</p>
+        </section>
+
+        <section class="month-table-section" aria-labelledby="month-table-title">
+          <h2 id="month-table-title">Last 12 months</h2>
+          <div class="month-table-scroll" tabindex="0" aria-label="Monthly totals table; scroll horizontally to see all columns">
+            <table class="month-table">
+              <thead>
+                <tr>
+                  <th scope="col">Month</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Parts Sale</th>
+                  <th scope="col">Total Income</th>
+                  <th scope="col">Purchases</th>
+                </tr>
+              </thead>
+              <tbody id="month-table-body"></tbody>
+              <tfoot id="month-table-foot"></tfoot>
+            </table>
+          </div>
+        </section>
+      </section>
+      <section id="records-section" class="page-section records-section" aria-label="Records" hidden>
+        <div class="records-filters">
+          <fieldset class="records-type-filter">
+            <legend>Type</legend>
+            <div class="records-type-options">
+              <button type="button" class="records-type-button is-selected" data-record-type="all" aria-pressed="true">All</button>
+              <button type="button" class="records-type-button" data-record-type="service" aria-pressed="false">Service</button>
+              <button type="button" class="records-type-button" data-record-type="sale" aria-pressed="false">Parts Sale</button>
+              <button type="button" class="records-type-button" data-record-type="purchase" aria-pressed="false">Purchase</button>
+            </div>
+          </fieldset>
+          <div class="records-select-row">
+            <div class="records-filter-field">
+              <label for="records-period">Period</label>
+              <select id="records-period">
+                <option value="this-month" selected>This month</option>
+                <option value="last-month">Last month</option>
+                <option value="last-3-months">Last 3 months</option>
+                <option value="this-year">This year</option>
+                <option value="all-time">All time</option>
+                <option value="custom">Custom range</option>
+              </select>
+            </div>
+            <div class="records-filter-field">
+              <label for="records-payment">Payment</label>
+              <select id="records-payment">
+                <option value="all" selected>All</option>
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="card">Card</option>
+              </select>
+            </div>
+          </div>
+          <div id="records-custom-range" class="records-custom-range" hidden>
+            <div class="records-filter-field">
+              <label for="records-from">From</label>
+              <input id="records-from" type="date">
+            </div>
+            <div class="records-filter-field">
+              <label for="records-to">To</label>
+              <input id="records-to" type="date">
+            </div>
+          </div>
+          <label class="records-search-label" for="records-search">Search</label>
+          <input id="records-search" class="records-search" type="search" placeholder="Name, vehicle or description" autocomplete="off">
+          <button id="clear-record-filters" class="clear-filters-button" type="button">Clear filters</button>
+        </div>
+
+        <div class="records-results">
+          <div class="records-results-heading">
+            <h2>Results</h2>
+            <span id="records-count">0 entries</span>
+          </div>
+          <div id="records-totals" class="records-totals" aria-live="polite"></div>
+          <p id="records-load-error" class="today-load-error" role="alert" hidden></p>
+          <div id="records-no-results" class="records-no-results" hidden>
+            <p>No entries found</p>
+            <button type="button" class="clear-filters-button">Clear filters</button>
+          </div>
+          <div id="records-groups" class="records-groups"></div>
+          <div id="records-load-more-sentinel" class="records-load-more-sentinel" aria-hidden="true"></div>
+          <button id="records-load-more" class="records-load-more" type="button" hidden>Load 50 more</button>
+        </div>
+      </section>
+      <section id="export-section" class="page-section export-section" aria-label="Export" hidden>
+        <h2>Export your records</h2>
+        <div class="export-options">
+          <div class="export-filter-field">
+            <label for="export-period">Period</label>
+            <select id="export-period">
+              <option value="this-month" selected>This month</option>
+              <option value="last-month">Last month</option>
+              <option value="month">Choose month</option>
+              <option value="custom">Custom range</option>
+              <option value="all-time">All time</option>
+            </select>
+          </div>
+          <div id="export-month-field" class="export-filter-field" hidden>
+            <label for="export-month">Month</label>
+            <input id="export-month" type="month">
+          </div>
+          <div id="export-custom-range" class="records-custom-range" hidden>
+            <div class="export-filter-field">
+              <label for="export-from">From</label>
+              <input id="export-from" type="date">
+            </div>
+            <div class="export-filter-field">
+              <label for="export-to">To</label>
+              <input id="export-to" type="date">
+            </div>
+          </div>
+          <div class="export-filter-field">
+            <label for="export-type">Type</label>
+            <select id="export-type">
+              <option value="all" selected>All</option>
+              <option value="service">Service only</option>
+              <option value="sale">Parts Sale only</option>
+              <option value="purchase">Purchase only</option>
+            </select>
+          </div>
+        </div>
+        <p id="export-preview" class="export-preview" role="status" aria-live="polite">
+          Loading export preview…
+        </p>
+        <p id="export-error" class="export-error" role="alert" hidden></p>
+        <p id="export-status" class="export-status" role="status" aria-live="polite"></p>
+        <div class="export-actions">
+          <button type="button" class="export-action-button pdf-action" data-export="pdf">PDF Report</button>
+          <button type="button" class="export-action-button image-action" data-export="image">Image (PNG)</button>
+          <button type="button" class="export-action-button csv-action" data-export="csv">Excel (CSV)</button>
+        </div>
+        <div id="export-download-area" class="export-download-area" hidden>
+          <span id="export-ready-name"></span>
+          <button id="export-download" type="button">Download</button>
+        </div>
+      </section>
+      <section id="settings-section" class="page-section settings-section" aria-label="Settings" hidden>
+        <div class="settings-tools business-settings">
+          <h2>Shop details</h2>
+          <label for="shop-name">Shop name</label>
+          <input id="shop-name" type="text" maxlength="100" autocomplete="organization" placeholder="Garage Book">
+          <label for="shop-phone">Phone number <span class="optional">(optional)</span></label>
+          <input id="shop-phone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel">
+          <button id="save-shop-details" type="button">Save shop details</button>
+          <button id="install-app" type="button" hidden>Install App</button>
+          <p id="shop-details-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="settings-tools backup-settings">
+          <h2>Backup and restore</h2>
+          <button id="create-backup" class="create-backup-button" type="button">Create Backup</button>
+          <p id="last-backup" role="status" aria-live="polite"></p>
+          <p id="backup-status" role="status" aria-live="polite"></p>
+          <button id="download-backup" class="secondary-button" type="button" hidden>Download</button>
+          <input id="restore-file" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+          <button id="restore-backup" class="secondary-button" type="button">Restore from Backup</button>
+          <p id="restore-error" class="settings-error" role="alert" hidden></p>
+          <p id="restore-status" role="status" aria-live="polite"></p>
+          <div id="restore-summary" class="restore-summary" hidden>
+            <p id="restore-summary-text"></p>
+            <button id="merge-backup" type="button">Merge</button>
+            <button id="show-replace-confirmation" class="danger-button" type="button">Replace all</button>
+          </div>
+          <div id="replace-confirmation" class="replace-confirmation" hidden>
+            <p id="replace-warning"></p>
+            <label for="replace-confirmation-input">Type REPLACE to confirm</label>
+            <input id="replace-confirmation-input" type="text" autocomplete="off">
+            <button id="confirm-replace" class="danger-button" type="button">Confirm replace</button>
+          </div>
+        </div>
+        <div class="settings-tools storage-settings">
+          <h2>Storage</h2>
+          <p id="storage-info">Loading storage information…</p>
+          <p id="storage-persistence-warning" class="storage-persistence-warning" hidden>
+            Your phone may delete this data if storage is low. Install the app to the home screen and back up regularly.
+          </p>
+        </div>
+        <div class="settings-tools delete-data-settings">
+          <h2>Delete all data</h2>
+          <p>This permanently deletes all entries and shop details. A safety backup will be downloaded first.</p>
+          <label for="delete-confirmation-input">Type DELETE to confirm</label>
+          <input id="delete-confirmation-input" type="text" autocomplete="off">
+          <button id="delete-all-data" class="danger-button" type="button">Delete all data</button>
+          <p id="delete-all-status" role="status" aria-live="polite"></p>
+        </div>
+        <p id="app-version" class="app-version">Version: garagebook-v1.0</p>
+      </section>
+    </main>
+
+    <div id="delete-notice" class="delete-notice" role="status" aria-live="polite" hidden>
+      <span id="delete-notice-text">Entry deleted</span>
+      <button id="undo-delete" type="button">Undo</button>
+    </div>
+
+    <div class="save-area">
+      <p id="save-message" class="save-message" role="status" aria-live="polite"></p>
+      <p id="storage-warning" class="storage-warning" role="status" hidden></p>
+      <p id="save-error" class="save-error" role="alert" hidden></p>
+      <button id="save-button" class="save-button" type="submit" form="entry-form">Save</button>
+      <p id="today-summary" class="today-summary">Today so far: Service ₹0 | Parts ₹0 | Purchase ₹0</p>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-button is-active" data-section="add" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Add</span>
+      </button>
+      <button type="button" class="nav-button" data-section="today">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg>
+        <span>Today</span>
+      </button>
+      <button type="button" class="nav-button" data-section="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="nav-button" data-section="records">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h13v17H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Zm-3 3h16M9 11h7m-7 4h7"/></svg>
+        <span>Records</span>
+      </button>
+      <button type="button" class="nav-button" data-section="export">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5"/></svg>
+        <span>Export</span>
+      </button>
+    </nav>
+
+    <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-title">
+      <form id="edit-form" class="edit-form" novalidate>
+        <div class="edit-heading">
+          <h2 id="edit-title">Edit entry</h2>
+          <button id="close-edit" class="icon-button" type="button" aria-label="Close edit form">×</button>
+        </div>
+        <input id="edit-id" type="hidden">
+        <fieldset class="type-picker edit-type-picker">
+          <legend>Entry type</legend>
+          <button type="button" class="type-button is-selected" data-edit-type="service" aria-pressed="true"><span class="type-icon" aria-hidden="true">🔧</span><span>Service</span></button>
+          <button type="button" class="type-button" data-edit-type="sale" aria-pressed="false"><span class="type-icon" aria-hidden="true">🔩</span><span>Parts Sale</span></button>
+          <button type="button" class="type-button" data-edit-type="purchase" aria-pressed="false"><span class="type-icon" aria-hidden="true">📦</span><span>Purchase</span></button>
+        </fieldset>
+        <div class="edit-fields">
+          <div class="field">
+            <label for="edit-date">Date</label>
+            <input id="edit-date" type="date" required>
+          </div>
+          <div class="field amount-field">
+            <label for="edit-amount">Amount</label>
+            <div class="amount-input-wrap">
+              <span aria-hidden="true">₹</span>
+              <input id="edit-amount" type="number" inputmode="decimal" min="0" step="0.01" required aria-describedby="edit-amount-error">
+            </div>
+            <p id="edit-amount-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label id="edit-name-label" for="edit-name">Customer name <span class="optional">(optional)</span></label>
+            <input id="edit-name" type="text" autocomplete="off">
+          </div>
+          <div id="edit-vehicle-field" class="field">
+            <label for="edit-vehicle">Vehicle number <span class="optional">(optional)</span></label>
+            <input id="edit-vehicle" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="edit-description">Description <span class="optional">(optional)</span></label>
+            <input id="edit-description" type="text" autocomplete="off">
+          </div>
+          <fieldset class="payment-picker">
+            <legend>Payment mode</legend>
+            <div class="payment-options">
+              <button type="button" class="payment-button is-selected" data-edit-payment="cash" aria-pressed="true">Cash</button>
+              <button type="button" class="payment-button" data-edit-payment="upi" aria-pressed="false">UPI</button>
+              <button type="button" class="payment-button" data-edit-payment="card" aria-pressed="false">Card</button>
+            </div>
+          </fieldset>
+        </div>
+        <p id="edit-save-error" class="save-error" role="alert" hidden></p>
+        <div class="edit-actions">
+          <button id="cancel-edit" class="cancel-button" type="button">Cancel</button>
+          <button id="update-entry" class="save-button" type="submit">Update</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
